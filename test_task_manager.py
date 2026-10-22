@@ -1,0 +1,73 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from task_app.manager import TaskManager
+from task_app.models import Task
+from task_app.storage import load_tasks, save_tasks
+
+
+class TaskManagerTests(unittest.TestCase):
+    def test_add_task_assigns_next_id_and_trims_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            manager.add_task("First")
+
+            task = manager.add_task("  Second task  ")
+
+            self.assertEqual(task, Task(2, "Second task"))
+            self.assertEqual(len(manager.tasks), 2)
+
+    def test_add_task_rejects_blank_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+
+            with self.assertRaises(ValueError):
+                manager.add_task("   ")
+
+    def test_mark_completed_returns_false_for_unknown_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Read")
+
+            self.assertTrue(manager.mark_completed(task.task_id))
+            self.assertTrue(task.completed)
+            self.assertFalse(manager.mark_completed(999))
+
+    def test_save_and_reload_tasks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            tasks = [Task(1, "Read", True)]
+
+            save_tasks(tasks, file_path)
+
+            self.assertEqual(load_tasks(file_path), tasks)
+
+    def test_missing_file_starts_with_no_tasks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(load_tasks(Path(directory) / "missing.json"), [])
+
+    def test_invalid_json_is_not_silently_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            file_path.write_text("{not valid JSON", encoding="utf-8")
+
+            with self.assertRaises(json.JSONDecodeError):
+                load_tasks(file_path)
+
+    def test_duplicate_ids_in_file_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            file_path.write_text(
+                '[{"id": 1, "title": "A", "completed": false},'
+                '{"id": 1, "title": "B", "completed": false}]',
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "duplicate task IDs"):
+                load_tasks(file_path)
+
+
+if __name__ == "__main__":
+    unittest.main()
