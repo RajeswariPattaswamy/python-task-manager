@@ -81,6 +81,7 @@ def print_menu():
     print(style("  6  Delete task", RED))
     print("  7  Search tasks")
     print("  8  Clear completed")
+    print("  9  Rename task")
 
 
 def run_app(file_path=TASKS_FILE):
@@ -120,7 +121,7 @@ def run_app(file_path=TASKS_FILE):
                 continue
             try:
                 manager.save()
-                task = next((item for item in manager.tasks if item.task_id == task_id), None)
+                task = manager.get_task(task_id)
                 status = "completed" if task and task.completed else "reopened"
                 print(style(f"✓ Task {task_id} {status} and saved.", GREEN))
             except OSError as error:
@@ -163,8 +164,27 @@ def run_app(file_path=TASKS_FILE):
                 print(style(f"✓ Cleared {count} completed task{'s' if count != 1 else ''}.", GREEN))
             except OSError as error:
                 print(style(f"Tasks cleared, but could not save: {error}", RED))
+        elif choice == "9":
+            try:
+                task_id = int(input("Enter the task number to rename: "))
+            except ValueError:
+                print(style("Please enter a whole-number task ID.", RED))
+                continue
+            if manager.get_task(task_id) is None:
+                print(style(f"No task found with ID {task_id}.", RED))
+                continue
+            try:
+                task = manager.rename_task(task_id, input("New description: "))
+            except ValueError as error:
+                print(style(f"Could not rename task: {error}", RED))
+                continue
+            try:
+                manager.save()
+                print(style(f"✓ Task {task_id} renamed to: {task.title}", GREEN))
+            except OSError as error:
+                print(style(f"Task renamed, but could not save it: {error}", RED))
         else:
-            print(style("Choose an option from 1 to 8.", RED))
+            print(style("Choose an option from 1 to 9.", RED))
 
 
 def main():
