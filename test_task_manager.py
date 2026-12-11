@@ -44,6 +44,54 @@ class TaskManagerTests(unittest.TestCase):
 
             self.assertEqual(load_tasks(file_path), tasks)
 
+    def test_save_overwrites_existing_file_without_leaving_temp_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Old")], file_path)
+
+            save_tasks([Task(1, "New"), Task(2, "Another")], file_path)
+
+            self.assertEqual(load_tasks(file_path), [Task(1, "New"), Task(2, "Another")])
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["tasks.json"])
+
+    def test_failed_save_keeps_previous_file_intact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Keep me")], file_path)
+
+            class Unserializable(Task):
+                def to_dict(self):
+                    return {"id": self.task_id, "title": object()}
+
+            with self.assertRaises(TypeError):
+                save_tasks([Unserializable(2, "Broken")], file_path)
+
+            self.assertEqual(load_tasks(file_path), [Task(1, "Keep me")])
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["tasks.json"])
+
+    def test_tasks_default_to_normal_priority(self):
+        self.assertEqual(Task(1, "Read").priority, "normal")
+
+    def test_invalid_priority_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "priority"):
+            Task(1, "Read", priority="urgent")
+
+    def test_old_files_without_priority_still_load(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            file_path.write_text(
+                '[{"id": 1, "title": "Old", "completed": false}]', encoding="utf-8"
+            )
+
+            self.assertEqual(load_tasks(file_path), [Task(1, "Old")])
+
+    def test_priority_survives_save_and_reload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Ship", priority="high")], file_path)
+
+            self.assertEqual(load_tasks(file_path)[0].priority, "high")
+
     def test_missing_file_starts_with_no_tasks(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(load_tasks(Path(directory) / "missing.json"), [])
@@ -96,6 +144,59 @@ class TaskManagerTests(unittest.TestCase):
 
             self.assertEqual(manager.clear_completed(), 1)
             self.assertEqual(manager.tasks, [active])
+
+    def test_get_task_finds_by_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Read")
+
+            self.assertIs(manager.get_task(task.task_id), task)
+            self.assertIsNone(manager.get_task(999))
+
+    def test_rename_task_trims_and_updates_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Draft")
+
+            renamed = manager.rename_task(task.task_id, "  Final version  ")
+
+            self.assertIs(renamed, task)
+            self.assertEqual(task.title, "Final version")
+
+    def test_rename_task_rejects_blank_title_and_unknown_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Draft")
+
+            with self.assertRaises(ValueError):
+                manager.rename_task(task.task_id, "   ")
+            self.assertEqual(task.title, "Draft")
+            self.assertIsNone(manager.rename_task(999, "Anything"))
+
+    def test_set_priority_normalizes_and_validates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Ship")
+
+            self.assertIs(manager.set_priority(task.task_id, "  HIGH "), task)
+            self.assertEqual(task.priority, "high")
+            with self.assertRaises(ValueError):
+                manager.set_priority(task.task_id, "urgent")
+            self.assertIsNone(manager.set_priority(999, "low"))
+
+    def test_sorted_tasks_puts_active_high_priority_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            low = manager.add_task("Low")
+            normal = manager.add_task("Normal")
+            high = manager.add_task("High")
+            done_high = manager.add_task("Done high")
+            manager.set_priority(low.task_id, "low")
+            manager.set_priority(high.task_id, "high")
+            manager.set_priority(done_high.task_id, "high")
+            done_high.completed = True
+
+            self.assertEqual(manager.sorted_tasks(), [high, normal, low, done_high])
 
     def test_search_is_case_insensitive(self):
         with tempfile.TemporaryDirectory() as directory:

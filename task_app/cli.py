@@ -5,7 +5,14 @@ import sys
 from task_app.manager import TaskManager
 
 
-TASKS_FILE = Path(__file__).resolve().parent.parent / "tasks.json"
+DEFAULT_TASKS_FILE = Path(__file__).resolve().parent.parent / "tasks.json"
+
+
+def tasks_file_path(environ=None):
+    """Return the tasks file, honoring the TASKS_FILE environment variable."""
+    environ = os.environ if environ is None else environ
+    override = environ.get("TASKS_FILE", "").strip()
+    return Path(override).expanduser() if override else DEFAULT_TASKS_FILE
 
 RESET = "\033[0m"
 BOLD = "\033[1m"
@@ -14,6 +21,8 @@ GREEN = "\033[32m"
 YELLOW = "\033[33m"
 RED = "\033[31m"
 DIM = "\033[2m"
+
+PRIORITY_MARKERS = {"high": "!", "normal": " ", "low": "·"}
 
 
 def color_enabled():
@@ -42,7 +51,8 @@ def display_tasks(tasks, heading=None):
         else:
             icon = style("[ ]", YELLOW)
             title = task.title
-        print(f"  {style(str(task.task_id).rjust(2), CYAN)}  {icon}  {title}")
+        marker = PRIORITY_MARKERS[task.priority]
+        print(f"  {style(str(task.task_id).rjust(2), CYAN)}  {icon}  {marker} {title}")
 
 
 def display_summary(tasks):
@@ -81,9 +91,13 @@ def print_menu():
     print(style("  6  Delete task", RED))
     print("  7  Search tasks")
     print("  8  Clear completed")
+    print("  9  Rename task")
+    print("  10 Set priority")
 
 
-def run_app(file_path=TASKS_FILE):
+def run_app(file_path=None):
+    if file_path is None:
+        file_path = tasks_file_path()
     try:
         manager = TaskManager(file_path)
     except (OSError, ValueError) as error:
@@ -107,7 +121,7 @@ def run_app(file_path=TASKS_FILE):
             except OSError as error:
                 print(style(f"Task added, but could not save it: {error}", RED))
         elif choice == "2":
-            display_tasks(manager.tasks, "ALL TASKS")
+            display_tasks(manager.sorted_tasks(), "ALL TASKS  (! high  · low)")
         elif choice == "3":
             try:
                 task_id = int(input("Enter the task number: "))
@@ -120,7 +134,7 @@ def run_app(file_path=TASKS_FILE):
                 continue
             try:
                 manager.save()
-                task = next((item for item in manager.tasks if item.task_id == task_id), None)
+                task = manager.get_task(task_id)
                 status = "completed" if task and task.completed else "reopened"
                 print(style(f"✓ Task {task_id} {status} and saved.", GREEN))
             except OSError as error:
@@ -163,8 +177,46 @@ def run_app(file_path=TASKS_FILE):
                 print(style(f"✓ Cleared {count} completed task{'s' if count != 1 else ''}.", GREEN))
             except OSError as error:
                 print(style(f"Tasks cleared, but could not save: {error}", RED))
+        elif choice == "9":
+            try:
+                task_id = int(input("Enter the task number to rename: "))
+            except ValueError:
+                print(style("Please enter a whole-number task ID.", RED))
+                continue
+            if manager.get_task(task_id) is None:
+                print(style(f"No task found with ID {task_id}.", RED))
+                continue
+            try:
+                task = manager.rename_task(task_id, input("New description: "))
+            except ValueError as error:
+                print(style(f"Could not rename task: {error}", RED))
+                continue
+            try:
+                manager.save()
+                print(style(f"✓ Task {task_id} renamed to: {task.title}", GREEN))
+            except OSError as error:
+                print(style(f"Task renamed, but could not save it: {error}", RED))
+        elif choice == "10":
+            try:
+                task_id = int(input("Enter the task number: "))
+            except ValueError:
+                print(style("Please enter a whole-number task ID.", RED))
+                continue
+            try:
+                task = manager.set_priority(task_id, input("Priority (low/normal/high): "))
+            except ValueError as error:
+                print(style(str(error), RED))
+                continue
+            if task is None:
+                print(style(f"No task found with ID {task_id}.", RED))
+                continue
+            try:
+                manager.save()
+                print(style(f"✓ Task {task_id} priority set to {task.priority}.", GREEN))
+            except OSError as error:
+                print(style(f"Priority updated, but could not save it: {error}", RED))
         else:
-            print(style("Choose an option from 1 to 8.", RED))
+            print(style("Choose an option from 1 to 10.", RED))
 
 
 def main():
