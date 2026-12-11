@@ -122,6 +122,34 @@ class TaskManagerTests(unittest.TestCase):
             self.assertEqual(manager.clear_completed(), 1)
             self.assertEqual(manager.tasks, [active])
 
+    def test_get_task_finds_by_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Read")
+
+            self.assertIs(manager.get_task(task.task_id), task)
+            self.assertIsNone(manager.get_task(999))
+
+    def test_rename_task_trims_and_updates_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Draft")
+
+            renamed = manager.rename_task(task.task_id, "  Final version  ")
+
+            self.assertIs(renamed, task)
+            self.assertEqual(task.title, "Final version")
+
+    def test_rename_task_rejects_blank_title_and_unknown_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Draft")
+
+            with self.assertRaises(ValueError):
+                manager.rename_task(task.task_id, "   ")
+            self.assertEqual(task.title, "Draft")
+            self.assertIsNone(manager.rename_task(999, "Anything"))
+
     def test_search_is_case_insensitive(self):
         with tempfile.TemporaryDirectory() as directory:
             manager = TaskManager(Path(directory) / "tasks.json")

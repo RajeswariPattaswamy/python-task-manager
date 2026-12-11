@@ -31,6 +31,20 @@ class TaskManager:
                 return True
         return False
 
+    def get_task(self, task_id):
+        return next((task for task in self.tasks if task.task_id == task_id), None)
+
+    def rename_task(self, task_id, new_title):
+        new_title = new_title.strip()
+        if not new_title:
+            raise ValueError("Task description cannot be empty.")
+
+        task = self.get_task(task_id)
+        if task is None:
+            return None
+        task.title = new_title
+        return task
+
     def delete_task(self, task_id):
         for index, task in enumerate(self.tasks):
             if task.task_id == task_id:
