@@ -1,6 +1,6 @@
 # Python Task Manager
 
-A small command-line task manager built with Python's standard library. It demonstrates how to separate a Python application into a domain model, business logic, persistence, and a command-line interface.
+A small task manager with a dependency-free Python command-line interface and an optional Django web app. The web app uses Django's ORM and SQLite, with a navy-and-silver interface.
 
 ## What it does
 
@@ -13,9 +13,9 @@ A small command-line task manager built with Python's standard library. It demon
 - Load saved tasks when the application starts.
 - Reject malformed task data and duplicate task IDs rather than silently accepting corrupt state.
 
-## Run locally
+## Run the command-line app
 
-Requires Python 3.11 or newer. No third-party packages are required.
+Requires Python 3.11 or newer. The CLI uses only the Python standard library.
 
 ```powershell
 python -m venv .venv
@@ -31,13 +31,32 @@ python task_manager.py
 
 The application stores data in `tasks.json` in the project directory. That personal runtime data file is excluded from version control.
 
+## Run the Django web app
+
+The web app stores its tasks in `db.sqlite3`, independently from the CLI's `tasks.json`. Existing CLI data is not automatically imported.
+
+```sh
+python -m venv .venv
+```
+
+Activate the virtual environment, then install Django and initialize the database:
+
+```sh
+python -m pip install -r requirements-django.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+Open `http://127.0.0.1:8000/`. The web UI supports adding, searching, filtering, completing, deleting, and clearing tasks. It is intended for local use; do not expose Django's development server to the public internet.
+
 ## Run the tests
 
 ```powershell
-python -m unittest discover -v
+python -m unittest test_task_manager -v
+python manage.py test
 ```
 
-GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushes to the main branch and pull requests targeting main.
+GitHub Actions installs the optional Django dependency and runs both suites on Python 3.11, 3.12, and 3.13 for pushes to the main branch and pull requests targeting main.
 
 ## Architecture
 
@@ -50,6 +69,10 @@ GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushe
 │   ├── manager.py     Task operations and application state
 │   ├── models.py      Task domain model and validation
 │   └── storage.py     JSON serialization and persistence
+├── task_web/          Django project configuration
+├── web_tasks/         Django task model, views, and templates
+├── manage.py          Django management entry point
+├── requirements-django.txt Optional web dependencies
 ├── .github/
 │   └── workflows/
 │       └── tests.yml  Continuous integration
@@ -75,10 +98,10 @@ The design keeps responsibilities distinct:
 
 ## Current design trade-offs
 
-This project intentionally favors a simple, dependency-free implementation over a production service architecture. Tasks are stored in a local JSON file, and task lookup / next-ID calculation scan the in-memory list. This is appropriate for a small single-user CLI, but it is not designed for concurrent writers, multi-user access, or large datasets.
+The CLI stores tasks in a local JSON file, while the Django web app stores its own tasks in SQLite. They are separate single-user interfaces and do not synchronize their task data. The local web app is not configured for public deployment or multi-user access.
 
 Potential next steps include atomic file replacement, stronger persistence error handling, a repository interface, and integration tests around CLI behavior. These are intentionally presented as future work rather than existing capabilities.
 
 ## Project status
 
-This is an educational project intended to demonstrate foundational Python application structure, testing, and maintainable separation of concerns.
+This is an educational project intended to demonstrate foundational Python application structure, testing, and maintainable separation of concerns across a CLI and a Django web app.
