@@ -43,7 +43,7 @@ class CalendarLinkStore:
                     prefix=f".{self.file_path.name}.", suffix=".tmp", delete=False) as file:
                 temporary_path = Path(file.name)
                 json.dump(self._links, file, indent=2)
-                file.write("\\n")
+                file.write("\n")
                 file.flush()
                 os.fsync(file.fileno())
             os.replace(temporary_path, self.file_path)
