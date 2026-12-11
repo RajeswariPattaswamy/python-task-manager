@@ -1,6 +1,6 @@
-# Python Task Manager
+# Java Task Manager
 
-A small command-line task manager built with Python's standard library. It demonstrates how to separate a Python application into a domain model, business logic, persistence, and a command-line interface.
+A small command-line task manager built with Java and Maven. It demonstrates how to separate a Java application into a domain model, business logic, persistence, and a command-line interface.
 
 ## What it does
 
@@ -15,62 +15,70 @@ A small command-line task manager built with Python's standard library. It demon
 
 ## Run locally
 
-Requires Python 3.11 or newer. No third-party packages are required.
+Requires **Java 17 or newer** and **Maven 3.9 or newer**.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m task_app
+```bash
+git clone https://github.com/RajeswariPattaswamy/python-task-manager.git
+cd python-task-manager
+mvn clean compile
+mvn exec:java -Dexec.mainClass="com.example.taskmanager.App"
 ```
 
-You can also use the top-level script:
+On Windows PowerShell, use the same Maven commands:
 
 ```powershell
-python task_manager.py
+mvn clean compile
+mvn exec:java "-Dexec.mainClass=com.example.taskmanager.App"
 ```
 
 The application stores data in `tasks.json` in the project directory. That personal runtime data file is excluded from version control.
 
 ## Run the tests
 
-```powershell
-python -m unittest discover -v
+```bash
+mvn test
 ```
 
-GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushes to the main branch and pull requests targeting main.
+Maven runs JUnit tests from `src/test/java`. GitHub Actions can run the suite on Java 17 and 21 for pushes to the main branch and pull requests targeting main.
 
 ## Architecture
 
 ```text
 .
-├── task_app/
-│   ├── __init__.py    Package exports
-│   ├── __main__.py    Package entry point
-│   ├── cli.py         User interaction and menu
-│   ├── manager.py     Task operations and application state
-│   ├── models.py      Task domain model and validation
-│   └── storage.py     JSON serialization and persistence
+├── src/
+│   ├── main/
+│   │   └── java/
+│   │       └── com/example/taskmanager/
+│   │           ├── App.java
+│   │           ├── cli/TaskCli.java
+│   │           ├── model/Task.java
+│   │           ├── service/TaskManager.java
+│   │           └── storage/TaskStorage.java
+│   └── test/
+│       └── java/
+│           └── com/example/taskmanager/
 ├── .github/
 │   └── workflows/
-│       └── tests.yml  Continuous integration
-├── task_manager.py    Script entry point
-└── test_task_manager.py
+│       └── tests.yml
+├── pom.xml
+└── tasks.json
 ```
 
 The design keeps responsibilities distinct:
 
 - **Model:** `Task` represents and validates an individual task.
 - **Application logic:** `TaskManager` coordinates task operations and in-memory state.
-- **Persistence:** the storage module reads and writes JSON.
-- **Interface:** the CLI handles prompts, menu selection, and user-facing output.
+- **Persistence:** `TaskStorage` reads and writes JSON.
+- **Interface:** `TaskCli` handles input, menu selection, and user-facing output.
 
 ## Engineering concepts demonstrated
 
-- Python modules and packages
-- Object-oriented design and dataclasses
+- Java packages and classes
+- Object-oriented design and Java records or model classes
 - Input and domain validation
 - JSON serialization and file I/O
-- Unit testing with `unittest`
+- Unit testing with JUnit
+- Maven build and dependency management
 - Continuous integration with GitHub Actions
 
 ## Current design trade-offs
@@ -81,4 +89,4 @@ Potential next steps include atomic file replacement, stronger persistence error
 
 ## Project status
 
-This is an educational project intended to demonstrate foundational Python application structure, testing, and maintainable separation of concerns.
+This is an educational project intended to demonstrate foundational Java application structure, testing, Maven builds, and maintainable separation of concerns.
