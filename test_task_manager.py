@@ -44,6 +44,31 @@ class TaskManagerTests(unittest.TestCase):
 
             self.assertEqual(load_tasks(file_path), tasks)
 
+    def test_save_overwrites_existing_file_without_leaving_temp_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Old")], file_path)
+
+            save_tasks([Task(1, "New"), Task(2, "Another")], file_path)
+
+            self.assertEqual(load_tasks(file_path), [Task(1, "New"), Task(2, "Another")])
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["tasks.json"])
+
+    def test_failed_save_keeps_previous_file_intact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Keep me")], file_path)
+
+            class Unserializable(Task):
+                def to_dict(self):
+                    return {"id": self.task_id, "title": object()}
+
+            with self.assertRaises(TypeError):
+                save_tasks([Unserializable(2, "Broken")], file_path)
+
+            self.assertEqual(load_tasks(file_path), [Task(1, "Keep me")])
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["tasks.json"])
+
     def test_missing_file_starts_with_no_tasks(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(load_tasks(Path(directory) / "missing.json"), [])

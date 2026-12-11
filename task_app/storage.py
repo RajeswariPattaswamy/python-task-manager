@@ -1,4 +1,6 @@
 import json
+import os
+import tempfile
 from pathlib import Path
 
 from task_app.models import Task
@@ -23,7 +25,27 @@ def load_tasks(file_path):
 
 
 def save_tasks(tasks, file_path):
+    """Write tasks atomically.
+
+    The data is written to a temporary file in the same directory and then
+    moved over the real file with os.replace, so an interrupted save never
+    leaves a half-written tasks file behind.
+    """
     path = Path(file_path)
-    with path.open("w", encoding="utf-8") as file:
-        json.dump([task.to_dict() for task in tasks], file, indent=2)
-        file.write("\n")
+    payload = json.dumps([task.to_dict() for task in tasks], indent=2) + "\n"
+
+    fd, temp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(payload)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp_name, path)
+    except BaseException:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        raise
