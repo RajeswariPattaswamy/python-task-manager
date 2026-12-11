@@ -7,9 +7,10 @@ A small command-line task manager built with Python's standard library. It demon
 - Add tasks with validated, trimmed titles.
 - View a live progress dashboard and polished task list.
 - Toggle tasks between active and complete.
+- Rename existing tasks.
 - Search tasks by title.
 - Delete individual tasks or clear all completed tasks.
-- Persist task data as JSON.
+- Persist task data as JSON, written atomically so an interrupted save cannot corrupt the file.
 - Load saved tasks when the application starts.
 - Reject malformed task data and duplicate task IDs rather than silently accepting corrupt state.
 
@@ -54,7 +55,8 @@ GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushe
 │   └── workflows/
 │       └── tests.yml  Continuous integration
 ├── task_manager.py    Script entry point
-└── test_task_manager.py
+├── test_task_manager.py  Unit tests for the model, manager and storage
+└── test_cli.py        Integration tests that drive the menu end to end
 ```
 
 The design keeps responsibilities distinct:
@@ -71,13 +73,17 @@ The design keeps responsibilities distinct:
 - Input and domain validation
 - JSON serialization and file I/O
 - Unit testing with `unittest`
+- CLI integration testing with `unittest.mock`
+- Atomic file writes with `os.replace`
 - Continuous integration with GitHub Actions
 
 ## Current design trade-offs
 
 This project intentionally favors a simple, dependency-free implementation over a production service architecture. Tasks are stored in a local JSON file, and task lookup / next-ID calculation scan the in-memory list. This is appropriate for a small single-user CLI, but it is not designed for concurrent writers, multi-user access, or large datasets.
 
-Potential next steps include atomic file replacement, stronger persistence error handling, a repository interface, and integration tests around CLI behavior. These are intentionally presented as future work rather than existing capabilities.
+Saves are atomic: data is written to a temporary file and then swapped into place. The CLI is covered by integration tests that script user input.
+
+Potential next steps include stronger persistence error handling, a repository interface, and due dates or priorities for tasks. These are intentionally presented as future work rather than existing capabilities.
 
 ## Project status
 
