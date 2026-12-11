@@ -70,6 +70,26 @@ class CliTests(unittest.TestCase):
 
         self.assertIn("No task found with ID 42.", output)
 
+    def test_set_priority_is_saved(self):
+        output = run_with_inputs(self.file_path, "1", "Ship", "10", "1", "high", "5")
+
+        self.assertIn("Task 1 priority set to high.", output)
+        saved = json.loads(self.file_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved[0]["priority"], "high")
+
+    def test_invalid_priority_shows_error(self):
+        output = run_with_inputs(self.file_path, "1", "Ship", "10", "1", "urgent", "5")
+
+        self.assertIn("Priority must be one of", output)
+
+    def test_view_lists_high_priority_first(self):
+        output = run_with_inputs(
+            self.file_path, "1", "Later", "1", "Now", "10", "2", "high", "2", "5"
+        )
+
+        listing = output.split("ALL TASKS")[-1]
+        self.assertLess(listing.index("Now"), listing.index("Later"))
+
     def test_search_lists_matching_tasks(self):
         output = run_with_inputs(
             self.file_path, "1", "Plan trip", "1", "Buy milk", "7", "trip", "5"
@@ -88,7 +108,7 @@ class CliTests(unittest.TestCase):
     def test_unknown_menu_choice_shows_help(self):
         output = run_with_inputs(self.file_path, "42", "5")
 
-        self.assertIn("Choose an option from 1 to 9.", output)
+        self.assertIn("Choose an option from 1 to 10.", output)
 
     def test_corrupt_file_is_reported_instead_of_crashing(self):
         self.file_path.write_text("[1, 2, 3]", encoding="utf-8")
