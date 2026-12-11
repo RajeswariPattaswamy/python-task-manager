@@ -81,7 +81,23 @@ def print_menu():
     print(style("  6  Delete task", RED))
     print("  7  Search tasks")
     print("  8  Clear completed")
+    print("  9  Schedule or reschedule task in Google Calendar")
+    print("  10 List upcoming Google Calendar events")
+    print("  11 Remove task event from Google Calendar")
 
+
+def _calendar_service(file_path):
+    from task_app.integrations.calendar.google_calendar import GoogleCalendarClient
+    from task_app.integrations.calendar.service import CalendarLinkStore, CalendarService
+
+    provider = GoogleCalendarClient.from_environment()
+    link_path = Path(file_path).resolve().parent / "calendar_links.json"
+    return CalendarService(provider, CalendarLinkStore(link_path))
+
+
+def _format_calendar_event(event):
+    start = event.get("start", {}).get("dateTime") or event.get("start", {}).get("date") or "time unavailable"
+    return "  {}  {}  [{}]".format(start, event.get("summary", "(untitled event)"), event.get("id", "no ID"))
 
 def run_app(file_path=TASKS_FILE):
     try:
@@ -163,8 +179,53 @@ def run_app(file_path=TASKS_FILE):
                 print(style(f"✓ Cleared {count} completed task{'s' if count != 1 else ''}.", GREEN))
             except OSError as error:
                 print(style(f"Tasks cleared, but could not save: {error}", RED))
+        elif choice == "9":
+            try:
+                task_id = int(input("Enter the task ID to schedule: "))
+                task = next((item for item in manager.tasks if item.task_id == task_id), None)
+                if task is None:
+                    print(style("No task found with ID {}.".format(task_id), RED))
+                    continue
+                from datetime import datetime
+                start_text = input("Start date/time with UTC offset (YYYY-MM-DDTHH:MM:SS-06:00): ").strip()
+                start = datetime.fromisoformat(start_text)
+                duration_text = input("Duration in minutes [30]: ").strip()
+                duration = int(duration_text) if duration_text else 30
+                calendar = _calendar_service(file_path)
+                event, created = calendar.schedule_task(task, start, duration_minutes=duration)
+                action = "created" if created else "updated"
+                print(style("Calendar event {}: {}".format(action, event.get("htmlLink", event.get("id"))), GREEN))
+            except (ValueError, OSError, RuntimeError) as error:
+                print(style("Could not schedule calendar event: {}".format(error), RED))
+            except Exception as error:
+                print(style("Google Calendar request failed: {}".format(error), RED))
+        elif choice == "10":
+            try:
+                calendar = _calendar_service(file_path)
+                events = calendar.upcoming_events()
+                print(style("\nUPCOMING GOOGLE CALENDAR EVENTS", BOLD))
+                if not events:
+                    print("  No upcoming events found.")
+                for event in events:
+                    print(_format_calendar_event(event))
+            except (ValueError, OSError, RuntimeError) as error:
+                print(style("Could not load calendar events: {}".format(error), RED))
+            except Exception as error:
+                print(style("Google Calendar request failed: {}".format(error), RED))
+        elif choice == "11":
+            try:
+                task_id = int(input("Enter the task ID whose calendar event should be removed: "))
+                calendar = _calendar_service(file_path)
+                if calendar.cancel_task_event(task_id):
+                    print(style("Removed calendar event linked to task {}.".format(task_id), GREEN))
+                else:
+                    print(style("No calendar event is linked to task {}.".format(task_id), DIM))
+            except (ValueError, OSError, RuntimeError) as error:
+                print(style("Could not remove calendar event: {}".format(error), RED))
+            except Exception as error:
+                print(style("Google Calendar request failed: {}".format(error), RED))
         else:
-            print(style("Choose an option from 1 to 8.", RED))
+            print(style("Choose an option from 1 to 11.", RED))
 
 
 def main():
