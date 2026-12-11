@@ -4,3 +4,9 @@ __pycache__/
 venv/
 .pytest_cache/
 tasks.json
+
+# Local Google OAuth credentials, tokens, and user-specific calendar links
+.secrets/
+credentials.json
+token.json
+calendar_links.json
