@@ -68,6 +68,43 @@ class TaskManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate task IDs"):
                 load_tasks(file_path)
 
+    def test_toggle_completed_reopens_completed_task(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Read")
+
+            self.assertTrue(manager.toggle_completed(task.task_id))
+            self.assertTrue(task.completed)
+            self.assertTrue(manager.toggle_completed(task.task_id))
+            self.assertFalse(task.completed)
+
+    def test_delete_task_removes_and_returns_task(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Read")
+
+            self.assertEqual(manager.delete_task(task.task_id), task)
+            self.assertEqual(manager.tasks, [])
+            self.assertIsNone(manager.delete_task(999))
+
+    def test_clear_completed_removes_only_done_tasks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            done = manager.add_task("Done")
+            active = manager.add_task("Active")
+            done.completed = True
+
+            self.assertEqual(manager.clear_completed(), 1)
+            self.assertEqual(manager.tasks, [active])
+
+    def test_search_is_case_insensitive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            manager.add_task("Plan project")
+            manager.add_task("Buy groceries")
+
+            self.assertEqual([task.title for task in manager.search("PROJECT")], ["Plan project"])
+
 
 if __name__ == "__main__":
     unittest.main()

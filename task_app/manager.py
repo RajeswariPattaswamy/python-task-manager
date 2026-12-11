@@ -24,5 +24,33 @@ class TaskManager:
                 return True
         return False
 
+    def toggle_completed(self, task_id):
+        for task in self.tasks:
+            if task.task_id == task_id:
+                task.completed = not task.completed
+                return True
+        return False
+
+    def delete_task(self, task_id):
+        for index, task in enumerate(self.tasks):
+            if task.task_id == task_id:
+                return self.tasks.pop(index)
+        return None
+
+    def clear_completed(self):
+        completed_count = sum(task.completed for task in self.tasks)
+        self.tasks = [task for task in self.tasks if not task.completed]
+        return completed_count
+
+    def search(self, query):
+        needle = query.strip().casefold()
+        if not needle:
+            return list(self.tasks)
+        return [
+            task
+            for task in self.tasks
+            if needle in task.title.casefold()
+        ]
+
     def save(self):
         save_tasks(self.tasks, self.file_path)

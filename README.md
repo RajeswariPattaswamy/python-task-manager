@@ -5,7 +5,10 @@ A small command-line task manager built with Python's standard library. It demon
 ## What it does
 
 - Add tasks with validated, trimmed titles.
-- List tasks and mark them complete through an interactive CLI.
+- View a live progress dashboard and polished task list.
+- Toggle tasks between active and complete.
+- Search tasks by title.
+- Delete individual tasks or clear all completed tasks.
 - Persist task data as JSON.
 - Load saved tasks when the application starts.
 - Reject malformed task data and duplicate task IDs rather than silently accepting corrupt state.
