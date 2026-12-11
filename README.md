@@ -1,87 +1,81 @@
-# Task Manager
+# Python Task Manager
 
-A beginner-friendly command-line task manager built with Python's standard
-library. Tasks are loaded from and saved to `tasks.json` in the project folder.
+A small command-line task manager built with Python's standard library. It demonstrates how to separate a Python application into a domain model, business logic, persistence, and a command-line interface.
 
-## Run
+## What it does
+
+- Add tasks with validated, trimmed titles.
+- List tasks and mark them complete through an interactive CLI.
+- Persist task data as JSON.
+- Load saved tasks when the application starts.
+- Reject malformed task data and duplicate task IDs rather than silently accepting corrupt state.
+
+## Run locally
+
+Requires Python 3.11 or newer. No third-party packages are required.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python task_manager.py
-```
-
-You can also run the application as a package:
-
-```powershell
 python -m task_app
 ```
 
-Choose an option in the menu to add, list, or complete tasks. Tasks are saved
-when you add one, mark one complete, or choose **Save tasks**.
-
-## Run tests
-
-The project uses only Python's standard library, so it has no packages to
-install.
+You can also use the top-level script:
 
 ```powershell
-python -m unittest -v
+python task_manager.py
 ```
 
-## Project structure
+The application stores data in `tasks.json` in the project directory. That personal runtime data file is excluded from version control.
+
+## Run the tests
+
+```powershell
+python -m unittest discover -v
+```
+
+GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushes to the main branch and pull requests targeting main.
+
+## Architecture
 
 ```text
-task_app/
-    __init__.py    Package exports
-    __main__.py    Enables `python -m task_app`
-    cli.py         Menu and user interaction
-    manager.py     Task operations and application state
-    models.py      Task data model
-    storage.py     JSON file reading and writing
-test_task_manager.py
-task_manager.py   Simple script entry point
+.
+├── task_app/
+│   ├── __init__.py    Package exports
+│   ├── __main__.py    Package entry point
+│   ├── cli.py         User interaction and menu
+│   ├── manager.py     Task operations and application state
+│   ├── models.py      Task domain model and validation
+│   └── storage.py     JSON serialization and persistence
+├── .github/
+│   └── workflows/
+│       └── tests.yml  Continuous integration
+├── task_manager.py    Script entry point
+└── test_task_manager.py
 ```
 
-`Task` is a dataclass. `TaskManager` owns the in-memory task list and its
-operations. The storage module converts task objects to and from JSON, while
-the CLI module handles input and output.
+The design keeps responsibilities distinct:
 
-## Git and GitHub
+- **Model:** `Task` represents and validates an individual task.
+- **Application logic:** `TaskManager` coordinates task operations and in-memory state.
+- **Persistence:** the storage module reads and writes JSON.
+- **Interface:** the CLI handles prompts, menu selection, and user-facing output.
 
-Initialize Git and make the first commit:
+## Engineering concepts demonstrated
 
-```powershell
-git init
-git add README.md .gitignore task_manager.py test_task_manager.py task_app .github
-git status
-git commit -m "Build modular task manager"
-```
+- Python modules and packages
+- Object-oriented design and dataclasses
+- Input and domain validation
+- JSON serialization and file I/O
+- Unit testing with `unittest`
+- Continuous integration with GitHub Actions
 
-Create an empty repository on GitHub, then connect and push it (replace the
-URL with the one GitHub gives you):
+## Current design trade-offs
 
-```powershell
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-git push -u origin main
-```
+This project intentionally favors a simple, dependency-free implementation over a production service architecture. Tasks are stored in a local JSON file, and task lookup / next-ID calculation scan the in-memory list. This is appropriate for a small single-user CLI, but it is not designed for concurrent writers, multi-user access, or large datasets.
 
-Your personal `tasks.json` and virtual environment are excluded from Git by
-`.gitignore`. The explicit `git add` list keeps the other Python practice
-lessons in this folder out of the task manager repository.
+Potential next steps include atomic file replacement, stronger persistence error handling, a repository interface, and integration tests around CLI behavior. These are intentionally presented as future work rather than existing capabilities.
 
-## Concepts to explore
+## Project status
 
-- **Object-oriented programming:** `Task` holds task data; `TaskManager` groups
-  operations and the in-memory task list.
-- **Modules and packages:** `task_app` is a package whose modules separate the
-  model, storage, manager, and command-line interface.
-- **Data structures and algorithms:** tasks are kept in a list. Looking up a
-  task by ID and finding the next ID each scan that list, so both take linear
-  time as the list grows.
-- **Debugging and testing:** run a focused test with
-  `python -m unittest -v test_task_manager.TaskManagerTests.test_add_task_assigns_next_id_and_trims_title`.
-- **Virtual environments and package management:** `.venv` keeps any
-  project-specific packages isolated. This project uses only the standard
-  library, so there are no third-party dependencies to install.
+This is an educational project intended to demonstrate foundational Python application structure, testing, and maintainable separation of concerns.
