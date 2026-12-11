@@ -69,6 +69,29 @@ class TaskManagerTests(unittest.TestCase):
             self.assertEqual(load_tasks(file_path), [Task(1, "Keep me")])
             self.assertEqual([p.name for p in Path(directory).iterdir()], ["tasks.json"])
 
+    def test_tasks_default_to_normal_priority(self):
+        self.assertEqual(Task(1, "Read").priority, "normal")
+
+    def test_invalid_priority_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "priority"):
+            Task(1, "Read", priority="urgent")
+
+    def test_old_files_without_priority_still_load(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            file_path.write_text(
+                '[{"id": 1, "title": "Old", "completed": false}]', encoding="utf-8"
+            )
+
+            self.assertEqual(load_tasks(file_path), [Task(1, "Old")])
+
+    def test_priority_survives_save_and_reload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Ship", priority="high")], file_path)
+
+            self.assertEqual(load_tasks(file_path)[0].priority, "high")
+
     def test_missing_file_starts_with_no_tasks(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(load_tasks(Path(directory) / "missing.json"), [])
