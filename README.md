@@ -8,6 +8,7 @@ A small command-line task manager built with Python's standard library. It demon
 - View a live progress dashboard and polished task list.
 - Toggle tasks between active and complete.
 - Rename existing tasks.
+- Set a priority (low, normal, high); the task list shows high-priority active tasks first.
 - Search tasks by title.
 - Delete individual tasks or clear all completed tasks.
 - Persist task data as JSON, written atomically so an interrupted save cannot corrupt the file.
@@ -24,13 +25,20 @@ python -m venv .venv
 python -m task_app
 ```
 
+Or install it as a command and run `taskspace` from anywhere:
+
+```powershell
+pip install .
+taskspace
+```
+
 You can also use the top-level script:
 
 ```powershell
 python task_manager.py
 ```
 
-The application stores data in `tasks.json` in the project directory. That personal runtime data file is excluded from version control.
+The application stores data in `tasks.json` in the project directory. That personal runtime data file is excluded from version control. To keep tasks somewhere else, set the `TASKS_FILE` environment variable to a file path before starting the app.
 
 ## Run the tests
 
@@ -83,7 +91,7 @@ This project intentionally favors a simple, dependency-free implementation over 
 
 Saves are atomic: data is written to a temporary file and then swapped into place. The CLI is covered by integration tests that script user input.
 
-Potential next steps include stronger persistence error handling, a repository interface, and due dates or priorities for tasks. These are intentionally presented as future work rather than existing capabilities.
+Potential next steps include stronger persistence error handling, a repository interface, and due dates for tasks. These are intentionally presented as future work rather than existing capabilities.
 
 ## Project status
 
