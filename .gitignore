@@ -4,3 +4,6 @@ __pycache__/
 venv/
 .pytest_cache/
 tasks.json
+credentials.json
+token.json
+client_secret*.json

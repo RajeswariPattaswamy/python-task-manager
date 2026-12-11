@@ -1,8 +1,12 @@
 import json
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
+from task_app.gmail_summary import build_summary, encode_message, send_summary
 from task_app.manager import TaskManager
 from task_app.models import Task
 from task_app.storage import load_tasks, save_tasks
@@ -104,6 +108,83 @@ class TaskManagerTests(unittest.TestCase):
             manager.add_task("Buy groceries")
 
             self.assertEqual([task.title for task in manager.search("PROJECT")], ["Plan project"])
+
+
+class GmailSummaryTests(unittest.TestCase):
+    def test_build_summary_lists_active_tasks_and_counts_completed(self):
+        tasks = [
+            Task(1, "Write report"),
+            Task(2, "Submit report", True),
+        ]
+
+        summary = build_summary(tasks)
+
+        self.assertIn("Active tasks: 1", summary)
+        self.assertIn("Completed tasks: 1", summary)
+        self.assertIn("1. Write report", summary)
+        self.assertNotIn("Submit report", summary)
+
+    def test_build_summary_handles_no_tasks(self):
+        self.assertIn("No active tasks.", build_summary([]))
+
+    def test_encode_message_creates_gmail_compatible_base64_message(self):
+        import base64
+        from email import message_from_bytes
+
+        raw_message = encode_message(
+            "person@example.com",
+            "Daily summary",
+            "One task remains.",
+        )
+        message = message_from_bytes(base64.urlsafe_b64decode(raw_message))
+
+        self.assertEqual(message["to"], "person@example.com")
+        self.assertEqual(message["subject"], "Daily summary")
+        self.assertEqual(
+            message.get_payload(decode=True).decode("utf-8"),
+            "One task remains.",
+        )
+
+    def test_send_summary_sends_to_configured_recipient(self):
+        import base64
+        from email import message_from_bytes
+
+        with tempfile.TemporaryDirectory() as directory:
+            tasks_file = Path(directory) / "tasks.json"
+            save_tasks([Task(1, "Write report")], tasks_file)
+            service = Mock()
+            discovery = types.ModuleType("googleapiclient.discovery")
+            discovery.build = Mock(return_value=service)
+            googleapiclient = types.ModuleType("googleapiclient")
+            googleapiclient.__path__ = []
+            modules = {
+                "googleapiclient": googleapiclient,
+                "googleapiclient.discovery": discovery,
+            }
+
+            with (
+                patch.dict(sys.modules, modules),
+                patch(
+                    "task_app.gmail_summary.authorize_gmail",
+                    return_value=object(),
+                ),
+            ):
+                recipient = send_summary(
+                    tasks_file,
+                    Path(directory) / "client_secret.json",
+                    Path(directory) / "token.json",
+                    "person@example.com",
+                )
+
+        self.assertEqual(recipient, "person@example.com")
+        send_request = service.users.return_value.messages.return_value.send
+        raw_message = send_request.call_args.kwargs["body"]["raw"]
+        message = message_from_bytes(base64.urlsafe_b64decode(raw_message))
+        self.assertEqual(message["to"], "person@example.com")
+        self.assertIn(
+            "1. Write report",
+            message.get_payload(decode=True).decode("utf-8"),
+        )
 
 
 if __name__ == "__main__":
