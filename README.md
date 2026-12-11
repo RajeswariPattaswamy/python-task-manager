@@ -1,6 +1,6 @@
 # Python Task Manager
 
-A small command-line task manager built with Python's standard library. It demonstrates how to separate a Python application into a domain model, business logic, persistence, and a command-line interface.
+A small command-line task manager built with Python's standard library, with optional Gmail daily-summary delivery. It demonstrates how to separate a Python application into a domain model, business logic, persistence, and a command-line interface.
 
 ## What it does
 
@@ -15,7 +15,7 @@ A small command-line task manager built with Python's standard library. It demon
 
 ## Run locally
 
-Requires Python 3.11 or newer. No third-party packages are required.
+Requires Python 3.11 or newer. The task manager itself has no third-party dependencies. Optional Gmail support requires the packages in `requirements-gmail.txt`.
 
 ```powershell
 python -m venv .venv
@@ -30,6 +30,35 @@ python task_manager.py
 ```
 
 The application stores data in `tasks.json` in the project directory. That personal runtime data file is excluded from version control.
+
+## Optional Gmail daily summary
+
+The Gmail integration sends a daily email containing counts of active and completed tasks and the titles of active tasks. It sends to the address you provide with `--recipient` or `GMAIL_RECIPIENT`; this can be the Gmail account authorizing the application. Gmail access uses Google's OAuth flow and the minimum `gmail.send` permission; no Gmail password is needed.
+
+1. In Google Cloud Console, create a project, enable the Gmail API, configure the OAuth consent screen, and create an OAuth client ID for a **Desktop app**. Add your account as a test user if the consent screen is in testing mode. Google may expire refresh tokens after seven days while an external OAuth app with Gmail scopes is in testing; for uninterrupted daily delivery, publish the consent screen to production for your own use. An unverified app may show an authorization warning, and should not be distributed to others without completing Google's verification requirements.
+2. Download the OAuth client JSON file and keep it outside this repository. Install the optional dependencies:
+
+   ```sh
+   python -m pip install -r requirements-gmail.txt
+   ```
+
+3. Run the sender once interactively to authorize Gmail and store a refresh token in your home directory:
+
+   ```sh
+   python -m task_app.gmail_summary --credentials /path/to/client_secret.json --recipient you@gmail.com
+   ```
+
+   On Windows, use the path to your downloaded JSON file, for example `C:\Users\you\Downloads\client_secret.json`. You can also set `GOOGLE_OAUTH_CLIENT_FILE` instead of passing `--credentials`. OAuth tokens are stored under `~/.config/python-task-manager/token.json`; the credentials and token filenames are ignored by Git if placed in the repository by mistake.
+
+4. Schedule `python -m task_app.gmail_summary` to run daily at **9:00 AM local time** using your operating system's scheduler. On Linux/macOS, for example, add a cron entry (replace the paths with your own):
+
+   ```cron
+   0 9 * * * cd /path/to/python-task-manager && GOOGLE_OAUTH_CLIENT_FILE=/path/to/client_secret.json GMAIL_RECIPIENT=you@gmail.com /path/to/python-task-manager/.venv/bin/python -m task_app.gmail_summary
+   ```
+
+   On Windows, create a daily 9:00 AM task in Task Scheduler with program `python`, arguments `-m task_app.gmail_summary --credentials C:\path\to\client_secret.json --recipient you@gmail.com`, and the repository directory as **Start in**. Keep the computer on or configure it to wake for the task. The scheduler uses the computer's local timezone.
+
+The scheduled job reads the same local `tasks.json` as the CLI. Keep the OAuth client file and token private, and do not commit them. Gmail delivery requires Google account authorization and is not run by GitHub Actions.
 
 ## Run the tests
 
@@ -47,6 +76,7 @@ GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushe
 │   ├── __init__.py    Package exports
 │   ├── __main__.py    Package entry point
 │   ├── cli.py         User interaction and menu
+│   ├── gmail_summary.py Optional Gmail summary sender
 │   ├── manager.py     Task operations and application state
 │   ├── models.py      Task domain model and validation
 │   └── storage.py     JSON serialization and persistence
@@ -54,6 +84,7 @@ GitHub Actions runs the unit test suite on Python 3.11, 3.12, and 3.13 for pushe
 │   └── workflows/
 │       └── tests.yml  Continuous integration
 ├── task_manager.py    Script entry point
+├── requirements-gmail.txt Optional Gmail API dependencies
 └── test_task_manager.py
 ```
 
