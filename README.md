@@ -79,6 +79,25 @@ This project intentionally favors a simple, dependency-free implementation over 
 
 Potential next steps include atomic file replacement, stronger persistence error handling, a repository interface, and integration tests around CLI behavior. These are intentionally presented as future work rather than existing capabilities.
 
+## Optional Google Calendar integration
+
+The core CLI remains dependency-free. To enable calendar features, install the optional packages:
+
+~~~powershell
+python -m pip install -r requirements-calendar.txt
+~~~
+
+Configure a Google Cloud OAuth 2.0 Desktop client, enable the Google Calendar API, and set the path to its downloaded JSON file:
+
+~~~powershell
+$env:GOOGLE_CALENDAR_CREDENTIALS_FILE = "$PWD/.secrets/google-oauth-client.json"
+python -m task_app
+~~~
+
+The CLI adds options to schedule or reschedule a task, list upcoming events, and remove a linked event. The first calendar action opens a browser for OAuth authorization. OAuth credentials, tokens, and local task-to-event mappings are excluded from Git.
+
+See [Google Calendar integration setup](docs/integrations/calendar.md) for the complete configuration and security guidance. The integration is optional and only targets the primary Google Calendar; it does not run background synchronization.
+
 ## Project status
 
 This is an educational project intended to demonstrate foundational Python application structure, testing, and maintainable separation of concerns.
