@@ -1,6 +1,15 @@
+import base64
+import sys
+import types
+from datetime import date
+from email import message_from_bytes
+from pathlib import Path
+from unittest.mock import Mock, patch
+
 from django.test import TestCase
 from django.urls import reverse
 
+from web_tasks.gmail import build_summary, send_daily_summary
 from web_tasks.models import TaskItem
 
 
@@ -74,3 +83,51 @@ class TaskPageTests(TestCase):
 
         self.assertRedirects(response, f"{self.list_url}?status=all&q=")
         self.assertEqual(list(TaskItem.objects.all()), [active])
+
+
+class GmailSummaryTests(TestCase):
+    def test_build_summary_lists_only_active_tasks_and_counts_completed(self):
+        active = TaskItem.objects.create(title="Write report")
+        TaskItem.objects.create(title="Submit report", completed=True)
+
+        summary = build_summary(
+            TaskItem.objects.all(),
+            date(2026, 12, 11),
+        )
+
+        self.assertIn("Active tasks: 1", summary)
+        self.assertIn("Completed tasks: 1", summary)
+        self.assertIn(f"{active.pk}. Write report", summary)
+        self.assertNotIn("Submit report", summary)
+
+    def test_send_daily_summary_uses_web_tasks_and_configured_recipient(self):
+        TaskItem.objects.create(title="Write report")
+        service = Mock()
+        discovery = types.ModuleType("googleapiclient.discovery")
+        discovery.build = Mock(return_value=service)
+        googleapiclient = types.ModuleType("googleapiclient")
+        googleapiclient.__path__ = []
+        modules = {
+            "googleapiclient": googleapiclient,
+            "googleapiclient.discovery": discovery,
+        }
+
+        with (
+            patch.dict(sys.modules, modules),
+            patch("web_tasks.gmail.authorize_gmail", return_value=object()),
+        ):
+            send_daily_summary(
+                TaskItem.objects.all(),
+                "person@example.com",
+                Path("client_secret.json"),
+                Path("token.json"),
+            )
+
+        send_request = service.users.return_value.messages.return_value.send
+        raw_message = send_request.call_args.kwargs["body"]["raw"]
+        message = message_from_bytes(base64.urlsafe_b64decode(raw_message))
+        self.assertEqual(message["to"], "person@example.com")
+        self.assertIn(
+            "1. Write report",
+            message.get_payload(decode=True).decode("utf-8"),
+        )

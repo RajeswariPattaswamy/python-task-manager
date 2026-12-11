@@ -49,6 +49,41 @@ python manage.py runserver
 
 Open `http://127.0.0.1:8000/`. The web UI supports adding, searching, filtering, completing, deleting, and clearing tasks. It is intended for local use; do not expose Django's development server to the public internet.
 
+### Windows Command Prompt
+
+From CMD, change to the project folder and run:
+
+```bat
+py -3.11 -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install -r requirements-django.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+Open `http://127.0.0.1:8000/`. To use the original terminal menu instead, run `python -m task_app` from the same folder. After configuring Gmail, the summary can also be sent from CMD with `python manage.py send_task_summary --credentials C:\path\to\client_secret.json --recipient you@gmail.com`.
+
+### Optional daily Gmail summary
+
+The Django summary reads from the web app's SQLite database and includes active task titles plus active/completed counts. It sends to the configured recipient using the Gmail API's `gmail.send` OAuth scope; no Gmail password is needed.
+
+1. Install the optional Gmail dependencies with `python -m pip install -r requirements-gmail.txt`.
+2. In Google Cloud Console, enable the Gmail API, configure the OAuth consent screen, and create a **Desktop app** OAuth client. Add your account as a test user if the consent screen is in testing mode. Gmail-scope refresh tokens can expire after seven days while an external OAuth app is in testing; for uninterrupted scheduled email, publish the consent screen to production for your own use. An unverified app may show an authorization warning.
+3. Run the command once interactively to authorize Gmail and send a test summary:
+
+   ```sh
+   python manage.py send_task_summary --credentials /path/to/client_secret.json --recipient you@gmail.com
+   ```
+
+   The OAuth token is stored under `~/.config/python-task-manager/token.json`. The command also accepts `GOOGLE_OAUTH_CLIENT_FILE`, `GMAIL_RECIPIENT`, and `GOOGLE_OAUTH_TOKEN_FILE` environment variables, so the first two can be reused by the CLI Gmail sender. Keep OAuth client and token files private; their common filenames are ignored by Git.
+4. To keep the previously requested 9:00 AM local daily schedule, schedule `python manage.py send_task_summary` with cron or Windows Task Scheduler. For cron, for example:
+
+   ```cron
+   0 9 * * * cd /path/to/python-task-manager && GOOGLE_OAUTH_CLIENT_FILE=/path/to/client_secret.json GMAIL_RECIPIENT=you@gmail.com /path/to/python-task-manager/.venv/bin/python manage.py send_task_summary
+   ```
+
+   On Windows, set the program to your virtual environment's `python.exe`, arguments to `manage.py send_task_summary --credentials C:\path\to\client_secret.json --recipient you@gmail.com`, and **Start in** to the repository directory. The computer must be on or wake for the scheduled task.
+
 ## Run the tests
 
 ```powershell
@@ -56,7 +91,7 @@ python -m unittest test_task_manager -v
 python manage.py test
 ```
 
-GitHub Actions installs the optional Django dependency and runs both suites on Python 3.11, 3.12, and 3.13 for pushes to the main branch and pull requests targeting main.
+GitHub Actions installs Django and runs both suites on Python 3.11, 3.12, and 3.13 for pushes to the main branch and pull requests targeting main. Gmail dependencies are optional and the email API is covered with mocked tests.
 
 ## Architecture
 
