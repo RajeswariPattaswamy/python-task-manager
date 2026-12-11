@@ -173,6 +173,31 @@ class TaskManagerTests(unittest.TestCase):
             self.assertEqual(task.title, "Draft")
             self.assertIsNone(manager.rename_task(999, "Anything"))
 
+    def test_set_priority_normalizes_and_validates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            task = manager.add_task("Ship")
+
+            self.assertIs(manager.set_priority(task.task_id, "  HIGH "), task)
+            self.assertEqual(task.priority, "high")
+            with self.assertRaises(ValueError):
+                manager.set_priority(task.task_id, "urgent")
+            self.assertIsNone(manager.set_priority(999, "low"))
+
+    def test_sorted_tasks_puts_active_high_priority_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = TaskManager(Path(directory) / "tasks.json")
+            low = manager.add_task("Low")
+            normal = manager.add_task("Normal")
+            high = manager.add_task("High")
+            done_high = manager.add_task("Done high")
+            manager.set_priority(low.task_id, "low")
+            manager.set_priority(high.task_id, "high")
+            manager.set_priority(done_high.task_id, "high")
+            done_high.completed = True
+
+            self.assertEqual(manager.sorted_tasks(), [high, normal, low, done_high])
+
     def test_search_is_case_insensitive(self):
         with tempfile.TemporaryDirectory() as directory:
             manager = TaskManager(Path(directory) / "tasks.json")
