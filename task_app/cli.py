@@ -81,7 +81,23 @@ def print_menu():
     print(style("  6  Delete task", RED))
     print("  7  Search tasks")
     print("  8  Clear completed")
+    print("  9  Schedule or reschedule task in Google Calendar")
+    print("  10 List upcoming Google Calendar events")
+    print("  11 Remove task event from Google Calendar")
 
+
+def _calendar_service(file_path):
+    from task_app.integrations.calendar.google_calendar import GoogleCalendarClient
+    from task_app.integrations.calendar.service import CalendarLinkStore, CalendarService
+
+    provider = GoogleCalendarClient.from_environment()
+    link_path = Path(file_path).resolve().parent / "calendar_links.json"
+    return CalendarService(provider, CalendarLinkStore(link_path))
+
+
+def _format_calendar_event(event):
+    start = event.get("start", {}).get("dateTime") or event.get("start", {}).get("date") or "time unavailable"
+    return "  {}  {}  [{}]".format(start, event.get("summary", "(untitled event)"), event.get("id", "no ID"))
 
 def run_app(file_path=TASKS_FILE):
     try:
