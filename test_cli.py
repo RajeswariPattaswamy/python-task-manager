@@ -6,7 +6,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from task_app.cli import run_app
+from task_app.cli import DEFAULT_TASKS_FILE, run_app, tasks_file_path
 
 
 def run_with_inputs(file_path, *inputs):
@@ -116,6 +116,20 @@ class CliTests(unittest.TestCase):
         output = run_with_inputs(self.file_path)
 
         self.assertIn("Could not load tasks", output)
+
+
+class TasksFilePathTests(unittest.TestCase):
+    def test_defaults_to_project_tasks_file(self):
+        self.assertEqual(tasks_file_path({}), DEFAULT_TASKS_FILE)
+
+    def test_blank_override_is_ignored(self):
+        self.assertEqual(tasks_file_path({"TASKS_FILE": "  "}), DEFAULT_TASKS_FILE)
+
+    def test_environment_variable_overrides_location(self):
+        self.assertEqual(
+            tasks_file_path({"TASKS_FILE": "/tmp/my-tasks.json"}),
+            Path("/tmp/my-tasks.json"),
+        )
 
 
 if __name__ == "__main__":

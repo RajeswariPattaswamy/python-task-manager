@@ -5,7 +5,14 @@ import sys
 from task_app.manager import TaskManager
 
 
-TASKS_FILE = Path(__file__).resolve().parent.parent / "tasks.json"
+DEFAULT_TASKS_FILE = Path(__file__).resolve().parent.parent / "tasks.json"
+
+
+def tasks_file_path(environ=None):
+    """Return the tasks file, honoring the TASKS_FILE environment variable."""
+    environ = os.environ if environ is None else environ
+    override = environ.get("TASKS_FILE", "").strip()
+    return Path(override).expanduser() if override else DEFAULT_TASKS_FILE
 
 RESET = "\033[0m"
 BOLD = "\033[1m"
@@ -88,7 +95,9 @@ def print_menu():
     print("  10 Set priority")
 
 
-def run_app(file_path=TASKS_FILE):
+def run_app(file_path=None):
+    if file_path is None:
+        file_path = tasks_file_path()
     try:
         manager = TaskManager(file_path)
     except (OSError, ValueError) as error:
